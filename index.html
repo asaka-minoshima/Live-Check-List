@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>LIVE Check List</title>
+  <title>LIVE チェックリスト</title>
   <style>
     :root {
       --bg: #f5f7fa;
@@ -70,7 +70,7 @@
       transition: background 0.15s, border-color 0.15s;
     }
 
-    button:hover {
+    button:hover:not(:disabled) {
       background: #f3f4f6;
     }
 
@@ -151,6 +151,14 @@
       box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
     }
 
+    .tree-card.drag-over-before {
+      border-top: 3px solid var(--check-main);
+    }
+
+    .tree-card.drag-over-after {
+      border-bottom: 3px solid var(--check-main);
+    }
+
     ul.tree {
       list-style: none;
       margin: 0;
@@ -166,6 +174,20 @@
 
     li.node {
       margin: 6px 0;
+      position: relative;
+    }
+
+    li.node.drag-over-before > .node-row {
+      box-shadow: inset 0 3px 0 var(--check-main);
+    }
+
+    li.node.drag-over-after > .node-row {
+      box-shadow: inset 0 -3px 0 var(--check-main);
+    }
+
+    li.node.dragging > .node-row {
+      opacity: 0.45;
+      background: #fff5f8;
     }
 
     .node-row {
@@ -178,6 +200,50 @@
 
     .node-row:hover {
       background: #f9fafb;
+    }
+
+    .drag-handle {
+      display: none;
+      width: 24px;
+      height: 28px;
+      padding: 0;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 1rem;
+      line-height: 1;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+      flex-shrink: 0;
+    }
+
+    body.editing .drag-handle {
+      display: inline-flex;
+    }
+
+    .drag-handle:hover {
+      background: #f3f4f6;
+      color: var(--text);
+    }
+
+    .drag-ghost {
+      position: fixed;
+      z-index: 9999;
+      pointer-events: none;
+      background: var(--card);
+      border: 1.5px solid var(--check-main);
+      border-radius: 10px;
+      padding: 8px 14px;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.14);
+      font-size: 0.95rem;
+      color: var(--text);
+      max-width: 320px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .collapse-btn {
@@ -299,7 +365,7 @@
 <body>
   <div class="container">
     <header>
-      <h1>LIVE Check List</h1>
+      <h1>LIVE チェックリスト</h1>
       <div class="progress-summary" id="summary"></div>
     </header>
 
@@ -366,6 +432,7 @@
             children: [
               { id: 'eve-guitar-body', text: 'ギター本体', kind: 'check', checked: false, children: [] },
               { id: 'eve-guitar-pick', text: 'ピック', kind: 'check', checked: false, children: [] },
+              { id: 'eve-guitar-tuner', text: 'チューナー', kind: 'check', checked: false, children: [] },
               {
                 id: 'eve-guitar-cable',
                 text: 'シールド',
@@ -435,8 +502,12 @@
 
     let isEditMode = false;
     let activeAddTargetId = null;
+    let activeEditTargetId = null;
     let activeDeleteTargetId = null;
     let showResetConfirm = false;
+
+    // ドラッグ状態（同一階層内のみ）
+    let dragState = null;
 
     function clone(obj) {
       return JSON.parse(JSON.stringify(obj));
@@ -507,6 +578,37 @@
       }
     }
 
+    function findSiblingArrayById(nodes, targetId) {
+      if (nodes.some(n => n.id === targetId)) return nodes;
+      for (const node of nodes) {
+        if (node.children) {
+          const found = findSiblingArrayById(node.children, targetId);
+          if (found) return found;
+        }
+      }
+      return null;
+    }
+
+    function reorderWithinSiblings(sourceId, targetId, placeAfter) {
+      if (sourceId === targetId) return false;
+      const sourceArr = findSiblingArrayById(items, sourceId);
+      const targetArr = findSiblingArrayById(items, targetId);
+      if (!sourceArr || !targetArr || sourceArr !== targetArr) return false;
+
+      const fromIdx = sourceArr.findIndex(n => n.id === sourceId);
+      const targetIdx = sourceArr.findIndex(n => n.id === targetId);
+      if (fromIdx === -1 || targetIdx === -1) return false;
+
+      const [moved] = sourceArr.splice(fromIdx, 1);
+      let insertIdx = sourceArr.findIndex(n => n.id === targetId);
+      if (insertIdx === -1) {
+        insertIdx = targetIdx;
+      }
+      if (placeAfter) insertIdx += 1;
+      sourceArr.splice(insertIdx, 0, moved);
+      return true;
+    }
+
     function deleteNodeById(nodes, targetId) {
       const idx = nodes.findIndex(n => n.id === targetId);
       if (idx !== -1) {
@@ -553,14 +655,109 @@
       return svg;
     }
 
+    function clearDragIndicators() {
+      document.querySelectorAll('.drag-over-before, .drag-over-after, .dragging').forEach(el => {
+        el.classList.remove('drag-over-before', 'drag-over-after', 'dragging');
+      });
+    }
+
+    function startPointerDrag(e, node, sourceLi, indicatorTargetEl) {
+      if (!isEditMode) return;
+      e.preventDefault();
+
+      const ghost = document.createElement('div');
+      ghost.className = 'drag-ghost';
+      ghost.textContent = node.text;
+      ghost.style.left = `${e.clientX + 12}px`;
+      ghost.style.top = `${e.clientY - 16}px`;
+      document.body.appendChild(ghost);
+
+      sourceLi.classList.add('dragging');
+      dragState = {
+        sourceId: node.id,
+        sourceArr: findSiblingArrayById(items, node.id),
+        sourceLi,
+        ghost,
+        hoverTargetId: null,
+        hoverIndicatorEl: null,
+        placeAfter: false
+      };
+
+      const handleMove = (ev) => {
+        if (!dragState) return;
+        dragState.ghost.style.left = `${ev.clientX + 12}px`;
+        dragState.ghost.style.top = `${ev.clientY - 16}px`;
+
+        const under = document.elementFromPoint(ev.clientX, ev.clientY);
+        const candidateLi = under ? under.closest('li.node') : null;
+
+        document.querySelectorAll('.drag-over-before, .drag-over-after').forEach(el => {
+          el.classList.remove('drag-over-before', 'drag-over-after');
+        });
+        dragState.hoverTargetId = null;
+        dragState.hoverIndicatorEl = null;
+
+        if (!candidateLi) return;
+        const candidateId = candidateLi.dataset.nodeId;
+        if (!candidateId || candidateId === dragState.sourceId) return;
+
+        // 同じ階層（同じ親配列）の要素だけ受け付ける
+        const candidateArr = findSiblingArrayById(items, candidateId);
+        if (!candidateArr || candidateArr !== dragState.sourceArr) return;
+
+        const targetEl = candidateLi.dataset.depth === '0'
+          ? candidateLi.closest('.tree-card')
+          : candidateLi;
+        const rect = candidateLi.querySelector('.node-row').getBoundingClientRect();
+        const placeAfter = ev.clientY > rect.top + rect.height / 2;
+
+        targetEl.classList.add(placeAfter ? 'drag-over-after' : 'drag-over-before');
+        dragState.hoverTargetId = candidateId;
+        dragState.hoverIndicatorEl = targetEl;
+        dragState.placeAfter = placeAfter;
+      };
+
+      const handleEnd = () => {
+        window.removeEventListener('pointermove', handleMove);
+        window.removeEventListener('pointerup', handleEnd);
+        window.removeEventListener('pointercancel', handleEnd);
+
+        if (!dragState) return;
+        const { sourceId, hoverTargetId, placeAfter, ghost: g } = dragState;
+        if (g && g.parentNode) g.parentNode.removeChild(g);
+        dragState = null;
+        clearDragIndicators();
+
+        if (hoverTargetId && reorderWithinSiblings(sourceId, hoverTargetId, placeAfter)) {
+          saveData();
+          render();
+        }
+      };
+
+      window.addEventListener('pointermove', handleMove);
+      window.addEventListener('pointerup', handleEnd);
+      window.addEventListener('pointercancel', handleEnd);
+    }
+
     function renderNode(node, depth = 0) {
       const li = document.createElement('li');
       const hasChildren = node.children && node.children.length > 0;
       const isNote = node.kind === 'note';
       li.className = 'node';
+      li.dataset.nodeId = node.id;
+      li.dataset.depth = String(depth);
 
       const row = document.createElement('div');
       row.className = 'node-row';
+
+      const handle = document.createElement('button');
+      handle.type = 'button';
+      handle.className = 'drag-handle';
+      handle.textContent = '⋮⋮';
+      handle.title = '同じ階層内でドラッグして並べ替え';
+      handle.setAttribute('aria-label', '並べ替え');
+      handle.addEventListener('pointerdown', (e) => startPointerDrag(e, node, li, li));
+      row.appendChild(handle);
 
       const isTopLevel = depth === 0 && hasChildren;
 
@@ -638,6 +835,19 @@
       const actions = document.createElement('div');
       actions.className = 'node-actions';
 
+      const renameBtn = document.createElement('button');
+      renameBtn.type = 'button';
+      renameBtn.className = 'icon-btn';
+      renameBtn.textContent = '✎';
+      renameBtn.title = '項目名を編集';
+      renameBtn.addEventListener('click', () => {
+        activeAddTargetId = null;
+        activeDeleteTargetId = null;
+        activeEditTargetId = activeEditTargetId === node.id ? null : node.id;
+        render();
+      });
+      actions.appendChild(renameBtn);
+
       const kindBtn = document.createElement('button');
       kindBtn.type = 'button';
       kindBtn.className = 'icon-btn kind-btn';
@@ -658,6 +868,7 @@
         addBtn.title = '下の階層に項目を追加';
         addBtn.textContent = '＋';
         addBtn.addEventListener('click', () => {
+          activeEditTargetId = null;
           activeDeleteTargetId = null;
           activeAddTargetId = activeAddTargetId === node.id ? null : node.id;
           render();
@@ -672,6 +883,7 @@
       delBtn.textContent = '×';
       delBtn.addEventListener('click', () => {
         activeAddTargetId = null;
+        activeEditTargetId = null;
         activeDeleteTargetId = activeDeleteTargetId === node.id ? null : node.id;
         render();
       });
@@ -679,6 +891,47 @@
 
       row.appendChild(actions);
       li.appendChild(row);
+
+      if (isEditMode && activeEditTargetId === node.id) {
+        const form = document.createElement('form');
+        form.className = 'inline-add-form';
+
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.value = node.text;
+        input.required = true;
+
+        const submitBtn = document.createElement('button');
+        submitBtn.type = 'submit';
+        submitBtn.textContent = '保存';
+
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.textContent = '取消';
+        cancelBtn.addEventListener('click', () => {
+          activeEditTargetId = null;
+          render();
+        });
+
+        form.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const val = input.value.trim();
+          if (!val) return;
+          node.text = val;
+          activeEditTargetId = null;
+          saveData();
+          render();
+        });
+
+        form.appendChild(input);
+        form.appendChild(submitBtn);
+        form.appendChild(cancelBtn);
+        li.appendChild(form);
+        setTimeout(() => {
+          input.focus();
+          input.select();
+        }, 0);
+      }
 
       if (isEditMode && activeAddTargetId === node.id && depth < MAX_DEPTH) {
         const form = document.createElement('form');
@@ -790,6 +1043,7 @@
         items = clone(DEFAULT_DATA);
         showResetConfirm = false;
         activeAddTargetId = null;
+        activeEditTargetId = null;
         activeDeleteTargetId = null;
         syncParentChecks(items);
         saveData();
@@ -850,6 +1104,7 @@
     document.getElementById('editModeBtn').addEventListener('click', () => {
       isEditMode = !isEditMode;
       activeAddTargetId = null;
+      activeEditTargetId = null;
       activeDeleteTargetId = null;
       if (!isEditMode) showResetConfirm = false;
       render();
