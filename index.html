@@ -100,6 +100,12 @@
       background: var(--card);
     }
 
+    .cards-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
     .tree-card {
       background: var(--card);
       border: 1px solid var(--border);
@@ -226,9 +232,7 @@
       <button type="submit" class="primary">追加</button>
     </form>
 
-    <div class="tree-card">
-      <ul class="tree" id="treeRoot"></ul>
-    </div>
+    <div class="cards-stack" id="cardsRoot"></div>
   </div>
 
   <script>
@@ -552,17 +556,26 @@
     }
 
     function render() {
-      const root = document.getElementById('treeRoot');
+      const root = document.getElementById('cardsRoot');
       root.innerHTML = '';
 
       if (items.length === 0) {
+        const card = document.createElement('div');
+        card.className = 'tree-card';
         const empty = document.createElement('div');
         empty.className = 'empty-state';
         empty.textContent = '項目がありません。上の欄から追加してください。';
-        root.appendChild(empty);
+        card.appendChild(empty);
+        root.appendChild(card);
       } else {
         for (const item of items) {
-          root.appendChild(renderNode(item, 0));
+          const card = document.createElement('div');
+          card.className = 'tree-card';
+          const ul = document.createElement('ul');
+          ul.className = 'tree';
+          ul.appendChild(renderNode(item, 0));
+          card.appendChild(ul);
+          root.appendChild(card);
         }
       }
 
