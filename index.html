@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>LIVE Check List</title>
+  <title>LIVE チェックリスト</title>
   <style>
     :root {
       --bg: #f5f7fa;
@@ -174,7 +174,8 @@
       flex-shrink: 0;
     }
 
-    ul.tree li.has-children > .node-row input[type="checkbox"] {
+    /* 一部チェック（ハイフン）状態のみグレーにする */
+    .node-row input[type="checkbox"]:indeterminate {
       accent-color: var(--muted);
     }
 
@@ -446,7 +447,7 @@
     function renderNode(node, depth = 0) {
       const li = document.createElement('li');
       const hasChildren = node.children && node.children.length > 0;
-      li.className = 'node' + (hasChildren ? ' has-children' : '');
+      li.className = 'node';
 
       const row = document.createElement('div');
       row.className = 'node-row';
