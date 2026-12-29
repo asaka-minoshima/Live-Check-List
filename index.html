@@ -85,6 +85,20 @@
       color: var(--danger);
     }
 
+    #resetSampleBtn,
+    #resetConfirmArea {
+      display: none;
+    }
+
+    body.editing #resetSampleBtn {
+      display: inline-flex;
+    }
+
+    body.editing #resetConfirmArea {
+      display: inline-flex;
+      align-items: center;
+    }
+
     .inline-confirm {
       display: inline-flex;
       align-items: center;
@@ -207,9 +221,9 @@
       height: 22px;
       padding: 0;
       border-radius: 6px;
-      border: 2px solid var(--note-main);
+      border: 1.5px solid #cbd5e1;
       background: var(--card);
-      color: var(--note-text);
+      color: var(--muted);
       font-weight: 700;
       font-size: 1rem;
       line-height: 1;
@@ -299,7 +313,7 @@
     <div class="toolbar">
       <button type="button" id="editModeBtn">編集</button>
       <button type="button" id="uncheckAllBtn">チェックを全部外す</button>
-      <button type="button" id="resetSampleBtn">初期データに戻す</button>
+      <button type="button" id="resetSampleBtn">デフォルトに戻す</button>
       <span id="resetConfirmArea"></span>
     </div>
 
@@ -769,11 +783,11 @@
     function renderResetConfirm() {
       const area = document.getElementById('resetConfirmArea');
       area.innerHTML = '';
-      if (!showResetConfirm) return;
+      if (!showResetConfirm || !isEditMode) return;
 
       const box = document.createElement('span');
       box.className = 'inline-confirm';
-      box.textContent = '初期データに戻す？';
+      box.textContent = 'デフォルトに戻す？';
 
       const yesBtn = document.createElement('button');
       yesBtn.type = 'button';
@@ -844,6 +858,7 @@
       isEditMode = !isEditMode;
       activeAddTargetId = null;
       activeDeleteTargetId = null;
+      if (!isEditMode) showResetConfirm = false;
       render();
     });
 
