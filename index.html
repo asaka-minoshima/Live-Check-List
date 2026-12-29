@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>LIVE Check List</title>
+  <title>LIVE チェックリスト</title>
   <style>
     :root {
       --bg: #f5f7fa;
@@ -275,13 +275,6 @@
       font-size: 0.85rem;
       border-radius: 6px;
       min-width: 30px;
-    }
-
-    .kind-btn.is-note {
-      background: var(--note-main);
-      border-color: var(--note-main);
-      color: var(--note-text);
-      font-weight: 700;
     }
 
     .inline-add-form {
@@ -647,9 +640,9 @@
 
       const kindBtn = document.createElement('button');
       kindBtn.type = 'button';
-      kindBtn.className = 'icon-btn kind-btn' + (isNote ? ' is-note' : '');
-      kindBtn.textContent = isNote ? '−' : '☑';
-      kindBtn.title = isNote ? 'チェックボックスに切替' : 'ハイフン手動確認に切替';
+      kindBtn.className = 'icon-btn kind-btn';
+      kindBtn.textContent = isNote ? '☑' : '−';
+      kindBtn.title = isNote ? 'チェックボックスに切替' : '確認項目（−）に切替';
       kindBtn.addEventListener('click', () => {
         node.kind = isNote ? 'check' : 'note';
         syncParentChecks(items);
@@ -744,156 +737,4 @@
 
         const yesBtn = document.createElement('button');
         yesBtn.type = 'button';
-        yesBtn.className = 'danger';
-        yesBtn.textContent = 'はい';
-        yesBtn.addEventListener('click', () => {
-          deleteNodeById(items, node.id);
-          activeDeleteTargetId = null;
-          syncParentChecks(items);
-          saveData();
-          render();
-        });
-
-        const noBtn = document.createElement('button');
-        noBtn.type = 'button';
-        noBtn.textContent = 'いいえ';
-        noBtn.addEventListener('click', () => {
-          activeDeleteTargetId = null;
-          render();
-        });
-
-        box.appendChild(yesBtn);
-        box.appendChild(noBtn);
-        confirmBox.appendChild(box);
-        li.appendChild(confirmBox);
-      }
-
-      if (hasChildren && !(isTopLevel && node.collapsed)) {
-        const ul = document.createElement('ul');
-        ul.className = 'tree';
-        for (const child of node.children) {
-          ul.appendChild(renderNode(child, depth + 1));
-        }
-        li.appendChild(ul);
-      }
-
-      return li;
-    }
-
-    function renderResetConfirm() {
-      const area = document.getElementById('resetConfirmArea');
-      area.innerHTML = '';
-      if (!showResetConfirm || !isEditMode) return;
-
-      const box = document.createElement('span');
-      box.className = 'inline-confirm';
-      box.textContent = 'デフォルトに戻す？';
-
-      const yesBtn = document.createElement('button');
-      yesBtn.type = 'button';
-      yesBtn.className = 'danger';
-      yesBtn.textContent = 'はい';
-      yesBtn.addEventListener('click', () => {
-        items = clone(DEFAULT_DATA);
-        showResetConfirm = false;
-        activeAddTargetId = null;
-        activeDeleteTargetId = null;
-        syncParentChecks(items);
-        saveData();
-        render();
-      });
-
-      const noBtn = document.createElement('button');
-      noBtn.type = 'button';
-      noBtn.textContent = 'いいえ';
-      noBtn.addEventListener('click', () => {
-        showResetConfirm = false;
-        renderResetConfirm();
-      });
-
-      box.appendChild(yesBtn);
-      box.appendChild(noBtn);
-      area.appendChild(box);
-    }
-
-    function render() {
-      document.body.classList.toggle('editing', isEditMode);
-
-      const editBtn = document.getElementById('editModeBtn');
-      editBtn.textContent = isEditMode ? '編集完了' : '編集';
-      editBtn.classList.toggle('active-mode', isEditMode);
-
-      const root = document.getElementById('cardsRoot');
-      root.innerHTML = '';
-
-      if (items.length === 0) {
-        const card = document.createElement('div');
-        card.className = 'tree-card';
-        const empty = document.createElement('div');
-        empty.className = 'empty-state';
-        empty.textContent = '項目がありません。編集モードから追加してください。';
-        card.appendChild(empty);
-        root.appendChild(card);
-      } else {
-        for (const item of items) {
-          const card = document.createElement('div');
-          card.className = 'tree-card';
-          const ul = document.createElement('ul');
-          ul.className = 'tree';
-          ul.appendChild(renderNode(item, 0));
-          card.appendChild(ul);
-          root.appendChild(card);
-        }
-      }
-
-      const progress = countLeafProgress(items);
-      const summary = document.getElementById('summary');
-      const pct = progress.total === 0 ? 0 : Math.round((progress.done / progress.total) * 100);
-      summary.textContent = `完了: ${progress.done} / ${progress.total} 項目 (${pct}%)`;
-
-      renderResetConfirm();
-    }
-
-    document.getElementById('editModeBtn').addEventListener('click', () => {
-      isEditMode = !isEditMode;
-      activeAddTargetId = null;
-      activeDeleteTargetId = null;
-      if (!isEditMode) showResetConfirm = false;
-      render();
-    });
-
-    document.getElementById('addRootForm').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const input = document.getElementById('rootInput');
-      const text = input.value.trim();
-      if (!text) return;
-      items.push({
-        id: generateId(),
-        text,
-        kind: 'check',
-        checked: false,
-        collapsed: false,
-        children: []
-      });
-      input.value = '';
-      syncParentChecks(items);
-      saveData();
-      render();
-    });
-
-    document.getElementById('uncheckAllBtn').addEventListener('click', () => {
-      uncheckAllRecursive(items);
-      saveData();
-      render();
-    });
-
-    document.getElementById('resetSampleBtn').addEventListener('click', () => {
-      showResetConfirm = !showResetConfirm;
-      renderResetConfirm();
-    });
-
-    syncParentChecks(items);
-    render();
-  </script>
-</body>
-</html>
+     
